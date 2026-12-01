@@ -68,6 +68,12 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun resetPassword(email: String) = backend.resetPassword(email.trim())
 
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ) = backend.changePassword(currentPassword, newPassword, confirmPassword)
+
     override fun currentUser(): User? = (state.value as? SessionState.Authenticated)?.user
 
     override fun observeAuthState(): Flow<SessionState> {

@@ -72,6 +72,36 @@ class BackendAuthDataSource @Inject constructor(
         if (response.status !in 200..299) throw mapError(response.status, response.body)
     }
 
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ) {
+        val body = client.json.encodeToString(
+            ChangePasswordRequestDTO.serializer(),
+            ChangePasswordRequestDTO(currentPassword, newPassword, confirmPassword)
+        )
+        var token = getAccessToken(forceRefresh = false)
+        repeat(2) { attempt ->
+            val response = client.request(
+                method = "PATCH",
+                url = "${AppConfiguration.apiBaseUrl}/me/password",
+                bearerToken = token,
+                body = body,
+                timeoutMillis = 20_000
+            )
+            if (response.status == 401 && attempt == 0) {
+                token = getAccessToken(forceRefresh = true)
+            } else {
+                if (response.status !in 200..299) throw mapChangePasswordError(response.status, response.body)
+                val dto = client.decode(response, ChangePasswordResponseDTO.serializer())
+                if (!dto.ok) throw AppError.InvalidServerResponse
+                return
+            }
+        }
+        throw AppError.SessionExpired
+    }
+
     suspend fun getAccessToken(forceRefresh: Boolean = false): String {
         if (!forceRefresh) accessToken?.takeIf { it.isNotBlank() }?.let { return it }
         return refresh().accessToken
@@ -121,6 +151,30 @@ class BackendAuthDataSource @Inject constructor(
             "email_taken" -> AppError.EmailAlreadyInUse
             "bad_request" -> AppError.Validation
             else -> if (status == 401) AppError.SessionExpired else AppError.ServerError(status)
+        }
+    }
+
+    private fun mapChangePasswordError(status: Int, body: String): AppError {
+        val dto = runCatching {
+            client.json.decodeFromString(ChangePasswordErrorDTO.serializer(), body)
+        }.getOrNull()
+        if (dto != null) {
+            return when (dto.error) {
+                "invalid_request"          -> AppError.InvalidRequest
+                "password_mismatch"        -> AppError.PasswordMismatch
+                "invalid_new_password"     -> AppError.InvalidNewPassword
+                "password_unchanged"       -> AppError.PasswordUnchanged
+                "invalid_current_password" -> AppError.InvalidCurrentPassword
+                "unauthorized"             -> AppError.SessionExpired
+                "too_many_requests"        -> AppError.TooManyRequests(dto.retryAfter)
+                "internal_server_error"    -> AppError.ServerError(500)
+                else -> AppError.ServerError(status)
+            }
+        }
+        return when (status) {
+            401  -> AppError.SessionExpired
+            429  -> AppError.TooManyRequests(null)
+            else -> AppError.ServerError(status)
         }
     }
 

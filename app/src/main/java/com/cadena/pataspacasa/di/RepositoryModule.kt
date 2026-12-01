@@ -4,7 +4,6 @@ import com.cadena.pataspacasa.data.repository.*
 import com.cadena.pataspacasa.domain.repository.*
 import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
@@ -32,5 +31,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBreedCatalogRepository(impl: BackendBreedCatalogRepository): BreedCatalogRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindEmailVerificationRepository(impl: EmailVerificationRepositoryImpl): EmailVerificationRepository
 
 }

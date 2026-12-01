@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,24 +23,16 @@ import com.cadena.pataspacasa.presentation.theme.AppColors
 fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
+    onNavigateToEmailVerification: () -> Unit,
+    onNavigateToChangePassword: () -> Unit,
     onLogout: () -> Unit
 ) {
     val userName by viewModel.userName.collectAsState()
     val email by viewModel.email.collectAsState()
     val isProcessing by viewModel.isProcessing.collectAsState()
-    val successMessage by viewModel.successMessage.collectAsState()
+    val isEmailVerified by viewModel.isEmailVerified.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showPasswordResetConfirm by remember { mutableStateOf(false) }
-
-    successMessage?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { viewModel.clearSuccess() },
-            title = { Text("Correo enviado") },
-            text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { viewModel.clearSuccess() }) { Text("OK") } }
-        )
-    }
 
     errorMessage?.let { msg ->
         AlertDialog(
@@ -61,20 +54,6 @@ fun ProfileScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { showLogoutConfirm = false }) { Text("Cancelar") } }
-        )
-    }
-
-    if (showPasswordResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showPasswordResetConfirm = false },
-            title = { Text("Cambiar contraseña") },
-            text = { Text("Te enviaremos un correo a $email para que puedas crear una nueva contraseña.") },
-            confirmButton = {
-                TextButton(onClick = { showPasswordResetConfirm = false; viewModel.sendPasswordReset() }) {
-                    Text("Enviar correo")
-                }
-            },
-            dismissButton = { TextButton(onClick = { showPasswordResetConfirm = false }) { Text("Cancelar") } }
         )
     }
 
@@ -137,19 +116,35 @@ fun ProfileScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
                 Card(
-                    onClick = { showPasswordResetConfirm = true },
-                    enabled = !isProcessing && email.isNotEmpty(),
+                    onClick = onNavigateToChangePassword,
+                    enabled = !isProcessing,
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = AppColors.BackgroundSurface)
                 ) {
                     ListItem(
                         headlineContent = { Text("Cambiar contraseña") },
-                        supportingContent = { Text("Recibe un enlace seguro por correo") },
-                        colors = ListItemDefaults.colors(containerColor = AppColors.BackgroundSurface),
-                        trailingContent = {
-                            if (isProcessing) CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.Primary, strokeWidth = 2.dp)
-                        }
+                        supportingContent = { Text("Actualiza tu contraseña directamente") },
+                        colors = ListItemDefaults.colors(containerColor = AppColors.BackgroundSurface)
                     )
+                }
+
+                // Show "Verificar correo" only when the status is confirmed unverified
+                if (isEmailVerified == false) {
+                    Spacer(Modifier.height(4.dp))
+                    Card(
+                        onClick = onNavigateToEmailVerification,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = AppColors.Primary.copy(alpha = 0.08f))
+                    ) {
+                        ListItem(
+                            headlineContent = { Text("Verificar correo", color = AppColors.Primary) },
+                            supportingContent = { Text("Vincula tus mascotas por correo electrónico") },
+                            leadingContent = {
+                                Icon(Icons.Default.Email, contentDescription = null, tint = AppColors.Primary)
+                            },
+                            colors = ListItemDefaults.colors(containerColor = AppColors.Primary.copy(alpha = 0.08f))
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))

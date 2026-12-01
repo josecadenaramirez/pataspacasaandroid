@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cadena.pataspacasa.core.error.AppError
 import com.cadena.pataspacasa.core.error.AppErrorMapper
+import com.cadena.pataspacasa.domain.usecase.auth.LoginUseCase
 import com.cadena.pataspacasa.domain.usecase.auth.RegisterUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +15,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
-    private val registerUseCase: RegisterUseCase
+    private val registerUseCase: RegisterUseCase,
+    private val loginUseCase: LoginUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegisterUiState())
@@ -33,6 +35,19 @@ class RegisterViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 registerUseCase.execute(state.name, state.email, state.password)
+                // Auto sign-in so the user has an authenticated session for email verification.
+                val email = state.email
+                val password = state.password
+                try {
+                    loginUseCase.execute(email, password)
+                } catch (e: Exception) {
+                    // Registration succeeded but auto sign-in failed; guide user to log in manually.
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = AppError.Unknown("Tu cuenta fue creada. Por favor inicia sesión para continuar.")
+                    )
+                    return@launch
+                }
                 onSuccess()
             } catch (e: AppError) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e)

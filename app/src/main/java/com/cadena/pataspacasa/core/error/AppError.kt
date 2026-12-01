@@ -34,6 +34,21 @@ sealed class AppError : Exception() {
     object SubscriptionNotFound : AppError()
     object PremiumRequired : AppError()
 
+    // Email Verification
+    object InvalidVerificationCode : AppError()
+    object VerificationCodeExpired : AppError()
+    object VerificationCodeUsed : AppError()
+    object EmailAlreadyVerified : AppError()
+    data class TooManyRequests(val retryAfter: Int?) : AppError()
+    object EmailUnavailable : AppError()
+
+    // Password Change
+    object InvalidCurrentPassword : AppError()
+    object PasswordMismatch : AppError()
+    object InvalidNewPassword : AppError()
+    object PasswordUnchanged : AppError()
+    object InvalidRequest : AppError()
+
     // Network / System
     object NetworkUnavailable : AppError()
     data class ServerError(val code: Int) : AppError()
@@ -72,6 +87,17 @@ sealed class AppError : Exception() {
             is TagAlreadyOwned -> "Esta placa ya está asociada a tu cuenta."
             is SubscriptionNotFound -> "No encontramos tu suscripción. Contacta a soporte."
             is PremiumRequired -> "El servidor rechazó esta acción. Intenta de nuevo o contacta a soporte."
+            is InvalidVerificationCode -> "El código es incorrecto. Revísalo e intenta de nuevo."
+            is VerificationCodeExpired -> "El código ha expirado. Solicita uno nuevo."
+            is VerificationCodeUsed -> "Este código ya fue utilizado. Solicita uno nuevo."
+            is EmailAlreadyVerified -> "Tu correo ya fue verificado."
+            is TooManyRequests -> "Demasiados intentos. Espera un momento e intenta de nuevo."
+            is EmailUnavailable -> "No pudimos enviar el correo. Intenta nuevamente."
+            is InvalidCurrentPassword -> "Tu contraseña actual es incorrecta."
+            is PasswordMismatch -> "Las contraseñas nuevas no coinciden."
+            is InvalidNewPassword -> "La nueva contraseña no cumple los requisitos de seguridad."
+            is PasswordUnchanged -> "La nueva contraseña debe ser diferente de la actual."
+            is InvalidRequest -> "Completa todos los campos correctamente."
             is NetworkUnavailable -> "Sin conexión. Revisa tu internet e intenta de nuevo."
             is ServerError -> "Error del servidor ($code). Intenta de nuevo más tarde."
             is PermissionDenied -> "No tienes permiso para realizar esta acción."

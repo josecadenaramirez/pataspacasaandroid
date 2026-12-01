@@ -11,6 +11,7 @@ import com.cadena.pataspacasa.presentation.auth.ForgotPasswordScreen
 import com.cadena.pataspacasa.presentation.auth.LoginScreen
 import com.cadena.pataspacasa.presentation.auth.RegisterScreen
 import com.cadena.pataspacasa.presentation.auth.SplashScreen
+import com.cadena.pataspacasa.presentation.emailverification.EmailVerificationScreen
 import com.cadena.pataspacasa.presentation.home.HomeScreen
 import com.cadena.pataspacasa.presentation.pet.AddPetScreen
 import com.cadena.pataspacasa.presentation.pet.EditPetScreen
@@ -19,6 +20,7 @@ import com.cadena.pataspacasa.presentation.pet.PetDetailScreen
 import com.cadena.pataspacasa.presentation.pet.lostmode.LostModeScreen
 import com.cadena.pataspacasa.presentation.pet.lostmode.LostPetScanDetailScreen
 import com.cadena.pataspacasa.presentation.pet.lostmode.LostPetScanHistoryScreen
+import com.cadena.pataspacasa.presentation.user.ChangePasswordScreen
 import com.cadena.pataspacasa.presentation.user.ProfileScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.cadena.pataspacasa.domain.repository.SessionState
@@ -77,7 +79,8 @@ fun AppNavHost(
         val onAuthFlow = currentRoute.contains("LoginRoute") ||
             currentRoute.contains("RegisterRoute") ||
             currentRoute.contains("ForgotPasswordRoute") ||
-            currentRoute.contains("SplashRoute")
+            currentRoute.contains("SplashRoute") ||
+            currentRoute.contains("EmailVerificationRoute")
         if (!onAuthFlow) {
             consumePendingAfterAuth()
         }
@@ -104,10 +107,9 @@ fun AppNavHost(
         composable<LoginRoute> {
             LoginScreen(
                 onLoginSuccess = {
-                    navController.navigate(HomeRoute) {
+                    navController.navigate(EmailVerificationRoute(canSkip = true)) {
                         popUpTo(LoginRoute) { inclusive = true }
                     }
-                    consumePendingAfterAuth()
                 },
                 onNavigateToRegister = { navController.navigate(RegisterRoute) },
                 onNavigateToForgotPassword = { email ->
@@ -119,7 +121,9 @@ fun AppNavHost(
         composable<RegisterRoute> {
             RegisterScreen(
                 onRegisterSuccess = {
-                    navController.popBackStack()
+                    navController.navigate(EmailVerificationRoute(canSkip = false)) {
+                        popUpTo(RegisterRoute) { inclusive = true }
+                    }
                 },
                 onNavigateBack = { navController.popBackStack() }
             )
@@ -130,6 +134,25 @@ fun AppNavHost(
             ForgotPasswordScreen(
                 initialEmail = route.email ?: "",
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<EmailVerificationRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<EmailVerificationRoute>()
+            EmailVerificationScreen(
+                canSkip = route.canSkip,
+                onVerified = {
+                    navController.navigate(HomeRoute) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                    consumePendingAfterAuth()
+                },
+                onSkip = {
+                    navController.navigate(HomeRoute) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                    consumePendingAfterAuth()
+                }
             )
         }
 
@@ -219,11 +242,23 @@ fun AppNavHost(
         composable<ProfileRoute> {
             ProfileScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToEmailVerification = {
+                    navController.navigate(EmailVerificationRoute(canSkip = true))
+                },
+                onNavigateToChangePassword = {
+                    navController.navigate(ChangePasswordRoute)
+                },
                 onLogout = {
                     navController.navigate(LoginRoute) {
                         popUpTo(HomeRoute) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable<ChangePasswordRoute> {
+            ChangePasswordScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }
