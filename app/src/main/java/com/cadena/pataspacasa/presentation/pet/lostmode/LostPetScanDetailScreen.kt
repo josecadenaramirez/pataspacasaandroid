@@ -1,12 +1,12 @@
 
 package com.cadena.pataspacasa.presentation.pet.lostmode
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,21 +31,13 @@ fun LostPetScanDetailScreen(
     viewModel: LostPetScanDetailViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(eventId, petId) { viewModel.load(eventId, petId) }
+    LaunchedEffect(eventId, petId) { viewModel.setRoute(eventId, petId) }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Detalle del escaneo") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.BackgroundPrimary)
-            )
+            AppBackBar("Detalle del escaneo", onNavigateBack)
         },
         containerColor = AppColors.BackgroundPrimary
     ) { paddingValues ->
@@ -64,11 +56,12 @@ fun LostPetScanDetailScreen(
 
 @Composable
 private fun ScanDetailContent(scan: LostPetScanEvent) {
-    val dateFormat = remember { SimpleDateFormat("d MMM yyyy, HH:mm:ss", Locale("es", "MX")) }
+    val dateFormat = remember { SimpleDateFormat("d MMM yyyy, HH:mm:ss", Locale.forLanguageTag("es-MX")) }
     val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .screenContentWidth()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)

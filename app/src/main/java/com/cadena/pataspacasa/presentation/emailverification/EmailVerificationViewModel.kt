@@ -9,12 +9,10 @@ import com.cadena.pataspacasa.domain.usecase.emailverification.GetEmailVerificat
 import com.cadena.pataspacasa.domain.usecase.emailverification.SendVerificationEmailUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -33,12 +31,8 @@ data class EmailVerificationUiState(
 ) {
     val code: String get() = codeDigits.joinToString("")
     val isCodeComplete: Boolean get() = codeDigits.all { it.length == 1 }
-    val canResend: Boolean get() = resendCooldown == 0 && !isResending && !isSending
+    val canResend: Boolean get() = resendCooldown == 0 && !isLoading && !navigateVerified
     val isLoading: Boolean get() = isSending || isResending || isCheckingStatus
-}
-
-sealed class EmailVerificationNavEvent {
-    object Verified : EmailVerificationNavEvent()
 }
 
 @HiltViewModel
@@ -51,17 +45,26 @@ class EmailVerificationViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(EmailVerificationUiState())
     val uiState: StateFlow<EmailVerificationUiState> = _uiState.asStateFlow()
 
-    // Channel-based one-shot navigation events for the UI.
-    private val _navEvent = Channel<EmailVerificationNavEvent>(Channel.BUFFERED)
-    val navEvent = _navEvent.receiveAsFlow()
-
     private var cooldownJob: Job? = null
     private var didSendInitial = false
 
     // Called once when the screen appears. Guarded by didSendInitial to survive recomposition.
-    fun onAppear() {
+    fun onAppear(initialUnverifiedEmail: String? = null) {
         if (didSendInitial) return
         didSendInitial = true
+        viewModelScope.launch {
+            if (initialUnverifiedEmail == null) {
+                loadStatusAndSendIfNeeded()
+            } else {
+                _uiState.value = _uiState.value.copy(userEmail = initialUnverifiedEmail, isSending = true)
+                sendCode()
+            }
+        }
+    }
+
+    fun retryStatusCheck() {
+        val state = _uiState.value
+        if (state.isLoading || state.userEmail.isNotEmpty() || state.error == null) return
         viewModelScope.launch { loadStatusAndSendIfNeeded() }
     }
 
@@ -86,7 +89,7 @@ class EmailVerificationViewModel @Inject constructor(
 
     fun confirm() {
         val state = _uiState.value
-        if (!state.isCodeComplete || state.isSending) return
+        if (!state.isCodeComplete || state.isLoading || state.navigateVerified) return
         viewModelScope.launch { doConfirm() }
     }
 
@@ -120,11 +123,10 @@ class EmailVerificationViewModel @Inject constructor(
 
     private fun emitVerified() {
         _uiState.value = _uiState.value.copy(navigateVerified = true)
-        viewModelScope.launch { _navEvent.send(EmailVerificationNavEvent.Verified) }
     }
 
     private suspend fun loadStatusAndSendIfNeeded() {
-        _uiState.value = _uiState.value.copy(isCheckingStatus = true)
+        _uiState.value = _uiState.value.copy(isCheckingStatus = true, error = null)
         try {
             val status = getStatusUseCase.execute()
             _uiState.value = _uiState.value.copy(userEmail = status.email, isCheckingStatus = false)

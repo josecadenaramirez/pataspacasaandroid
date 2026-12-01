@@ -48,14 +48,17 @@ class PatasFcmService : FirebaseMessagingService() {
         }
     }
 
+    private val notificationIds = java.util.concurrent.atomic.AtomicInteger(System.currentTimeMillis().toInt())
+
     private fun showNotification(title: String, body: String, data: Map<String, String>) {
+        val notificationId = notificationIds.incrementAndGet()
         val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             // Pass along push data for deep linking
             data.forEach { (key, value) -> putExtra(key, value) }
         }
         val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
+            this, notificationId, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -68,6 +71,6 @@ class PatasFcmService : FirebaseMessagingService() {
             .build()
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(System.currentTimeMillis().toInt(), notification)
+        manager.notify(notificationId, notification)
     }
 }

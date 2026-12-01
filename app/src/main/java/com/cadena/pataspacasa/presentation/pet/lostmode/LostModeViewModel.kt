@@ -17,7 +17,7 @@ import javax.inject.Inject
 
 sealed class LostModeStep {
     object Loading : LostModeStep()
-    object Processing : LostModeStep()
+    data class Processing(val previous: LostModeStep) : LostModeStep()
     data class Inactive(val pet: Pet) : LostModeStep()
     data class Active(val pet: Pet) : LostModeStep()
     data class ActivationSuccess(val pet: Pet) : LostModeStep()
@@ -57,6 +57,7 @@ class LostModeViewModel @Inject constructor(
         }
 
     fun setPetId(id: String) {
+        if (petId == id) return
         petId = id
         loadPet()
     }
@@ -84,8 +85,9 @@ class LostModeViewModel @Inject constructor(
     fun dismissDeactivation() { _showConfirmDeactivation.value = false }
 
     fun confirmActivation() {
+        if (_step.value !is LostModeStep.Inactive) return
         _showConfirmActivation.value = false
-        _step.value = LostModeStep.Processing
+        _step.value = LostModeStep.Processing(_step.value)
         viewModelScope.launch {
             try {
                 val pet = enableLostModeUseCase.execute(petId)
@@ -100,8 +102,9 @@ class LostModeViewModel @Inject constructor(
     }
 
     fun confirmDeactivation() {
+        if (_step.value !is LostModeStep.Active) return
         _showConfirmDeactivation.value = false
-        _step.value = LostModeStep.Processing
+        _step.value = LostModeStep.Processing(_step.value)
         viewModelScope.launch {
             try {
                 val pet = disableLostModeUseCase.execute(petId)

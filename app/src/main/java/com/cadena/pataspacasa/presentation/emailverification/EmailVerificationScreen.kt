@@ -1,5 +1,8 @@
 package com.cadena.pataspacasa.presentation.emailverification
 
+import com.cadena.pataspacasa.presentation.common.screenContentWidth
+import com.cadena.pataspacasa.presentation.common.BlockingLoading
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -37,21 +40,19 @@ import com.cadena.pataspacasa.presentation.theme.AppColors
 fun EmailVerificationScreen(
     viewModel: EmailVerificationViewModel = hiltViewModel(),
     canSkip: Boolean,
+    initialUnverifiedEmail: String? = null,
     onVerified: () -> Unit,
     onSkip: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Collect one-shot navigation events from channel
-    LaunchedEffect(Unit) {
-        viewModel.navEvent.collect { event ->
-            when (event) {
-                EmailVerificationNavEvent.Verified -> onVerified()
-            }
-        }
-    }
+    BlockingLoading(when {
+        uiState.isCheckingStatus -> "Consultando verificación…"
+        uiState.isResending -> "Reenviando código…"
+        uiState.isSending -> "Procesando verificación…"
+        else -> null
+    })
 
-    // Also observe state-based navigate flag (for cases where channel delivery timing varies)
     val navigateVerified = uiState.navigateVerified
     LaunchedEffect(navigateVerified) {
         if (navigateVerified) {
@@ -62,7 +63,7 @@ fun EmailVerificationScreen(
 
     // Send initial status check once on composition
     LaunchedEffect(Unit) {
-        viewModel.onAppear()
+        viewModel.onAppear(initialUnverifiedEmail)
     }
 
     // Linked pets dialog
@@ -87,7 +88,7 @@ fun EmailVerificationScreen(
     }
 
     // Error dialog (for non-code errors)
-    uiState.error?.let { error ->
+    uiState.error?.takeUnless { uiState.showLinkedPetsAlert || uiState.isLoading }?.let { error ->
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = {
@@ -98,7 +99,11 @@ fun EmailVerificationScreen(
             },
             text = { Text(error.userMessage) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearError() }) { Text("Entendido") }
+                if (uiState.userEmail.isEmpty()) {
+                    TextButton(onClick = viewModel::retryStatusCheck) { Text("Reintentar") }
+                } else {
+                    TextButton(onClick = viewModel::clearError) { Text("Entendido") }
+                }
             }
         )
     }
@@ -119,22 +124,12 @@ fun EmailVerificationScreen(
         },
         containerColor = AppColors.BackgroundPrimary
     ) { paddingValues ->
-        if (uiState.isCheckingStatus) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = AppColors.Primary)
-            }
-            return@Scaffold
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
+                .screenContentWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,13 +155,11 @@ fun EmailVerificationScreen(
                 PrimaryButton(
                     title = "Verificar correo",
                     onClick = { viewModel.confirm() },
-                    isLoading = uiState.isSending,
                     enabled = uiState.isCodeComplete && !uiState.isSending
                 )
 
                 ResendSection(
                     cooldown = uiState.resendCooldown,
-                    isResending = uiState.isResending,
                     canResend = uiState.canResend,
                     onResend = { viewModel.resendCode() }
                 )
@@ -303,7 +296,7 @@ private fun OtpCell(
 
     Box(
         modifier = modifier
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(AppColors.BackgroundSurface)
             .border(borderWidth, borderColor, RoundedCornerShape(10.dp)),
@@ -341,7 +334,6 @@ private fun OtpCell(
 @Composable
 private fun ResendSection(
     cooldown: Int,
-    isResending: Boolean,
     canResend: Boolean,
     onResend: () -> Unit
 ) {
@@ -356,7 +348,7 @@ private fun ResendSection(
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.height(44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(
                     text = "Reenviar código en ${cooldown}s",
@@ -368,16 +360,8 @@ private fun ResendSection(
             TextButton(
                 onClick = onResend,
                 enabled = canResend,
-                modifier = Modifier.height(44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                if (isResending) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = AppColors.Primary,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
                 Text(
                     text = "Reenviar código",
                     color = if (canResend) AppColors.Primary else AppColors.TextDisabled

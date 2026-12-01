@@ -30,6 +30,7 @@ class LostPetScanHistoryViewModel @Inject constructor(
     private var petId: String = ""
 
     fun setPetId(id: String) {
+        if (petId == id) return
         petId = id
         load()
     }

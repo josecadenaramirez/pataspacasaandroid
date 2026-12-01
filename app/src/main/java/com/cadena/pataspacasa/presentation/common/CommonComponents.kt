@@ -1,5 +1,6 @@
 package com.cadena.pataspacasa.presentation.common
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,7 +21,7 @@ fun LoadingView(message: String = "Cargando…") {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(AppDimens.spacing)
         ) {
             CircularProgressIndicator(color = AppColors.Primary)
             Text(
@@ -41,12 +42,12 @@ fun ErrorView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(AppDimens.sectionPadding),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(AppDimens.spacing)
         ) {
             Text(
                 text = "⚠️",
@@ -83,7 +84,7 @@ fun EmptyStateView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(AppDimens.sectionPadding),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -253,7 +254,7 @@ fun SectionCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.BackgroundSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -266,31 +267,6 @@ fun SectionCard(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             content()
-        }
-    }
-}
-
-@Composable
-fun LoadingOverlay(message: String = "Procesando…") {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = AppColors.BackgroundSurface),
-            elevation = CardDefaults.cardElevation(8.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CircularProgressIndicator(color = AppColors.Primary)
-                Text(message, style = MaterialTheme.typography.bodyMedium)
-            }
         }
     }
 }

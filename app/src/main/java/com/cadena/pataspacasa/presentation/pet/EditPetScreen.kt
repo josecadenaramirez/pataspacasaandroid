@@ -1,5 +1,6 @@
 package com.cadena.pataspacasa.presentation.pet
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,27 +24,28 @@ fun EditPetScreen(
     viewModel: EditPetViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit
 ) {
-    val loadState by viewModel.loadState.collectAsState()
-    val saveState by viewModel.saveState.collectAsState()
-    val name by viewModel.name.collectAsState()
-    val species by viewModel.species.collectAsState()
-    val breed by viewModel.breed.collectAsState()
-    val breedOptions by viewModel.breedOptions.collectAsState()
-    val customPetType by viewModel.customPetType.collectAsState()
-    val sex by viewModel.sex.collectAsState()
-    val sterilized by viewModel.sterilized.collectAsState()
-    val ownerName by viewModel.ownerName.collectAsState()
-    val ownerEmail by viewModel.ownerEmail.collectAsState()
-    val address by viewModel.address.collectAsState()
-    val phonePrimary by viewModel.phonePrimary.collectAsState()
-    val phoneSecondary1 by viewModel.phoneSecondary1.collectAsState()
-    val phoneSecondary2 by viewModel.phoneSecondary2.collectAsState()
-    val allergies by viewModel.allergies.collectAsState()
-    val treatment by viewModel.treatment.collectAsState()
-    val nameError by viewModel.nameError.collectAsState()
-    val breedError by viewModel.breedError.collectAsState()
-    val phonesError by viewModel.phonesError.collectAsState()
-    val saveError by viewModel.saveError.collectAsState()
+    val loadState by viewModel.loadState.collectAsStateWithLifecycle()
+    val saveState by viewModel.saveState.collectAsStateWithLifecycle()
+    BlockingLoading(if (saveState == EditPetSaveState.SAVING) "Guardando cambios…" else null)
+    val name by viewModel.name.collectAsStateWithLifecycle()
+    val species by viewModel.species.collectAsStateWithLifecycle()
+    val breed by viewModel.breed.collectAsStateWithLifecycle()
+    val breedOptions by viewModel.breedOptions.collectAsStateWithLifecycle()
+    val customPetType by viewModel.customPetType.collectAsStateWithLifecycle()
+    val sex by viewModel.sex.collectAsStateWithLifecycle()
+    val sterilized by viewModel.sterilized.collectAsStateWithLifecycle()
+    val ownerName by viewModel.ownerName.collectAsStateWithLifecycle()
+    val ownerEmail by viewModel.ownerEmail.collectAsStateWithLifecycle()
+    val address by viewModel.address.collectAsStateWithLifecycle()
+    val phonePrimary by viewModel.phonePrimary.collectAsStateWithLifecycle()
+    val phoneSecondary1 by viewModel.phoneSecondary1.collectAsStateWithLifecycle()
+    val phoneSecondary2 by viewModel.phoneSecondary2.collectAsStateWithLifecycle()
+    val allergies by viewModel.allergies.collectAsStateWithLifecycle()
+    val treatment by viewModel.treatment.collectAsStateWithLifecycle()
+    val nameError by viewModel.nameError.collectAsStateWithLifecycle()
+    val breedError by viewModel.breedError.collectAsStateWithLifecycle()
+    val phonesError by viewModel.phonesError.collectAsStateWithLifecycle()
+    val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     val canSave = name.trim().isNotEmpty() &&
         (species == PetSpecies.OTHER || breed.trim().isNotEmpty()) &&
         saveState != EditPetSaveState.SAVING
@@ -75,11 +77,7 @@ fun EditPetScreen(
                         onClick = { viewModel.save(onNavigateBack) },
                         enabled = canSave
                     ) {
-                        if (saveState == EditPetSaveState.SAVING) {
-                            CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.Primary, strokeWidth = 2.dp)
-                        } else {
-                            Text("Guardar", color = AppColors.Primary)
-                        }
+                        Text("Guardar", color = AppColors.Primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.BackgroundPrimary)
@@ -100,6 +98,7 @@ fun EditPetScreen(
                         .fillMaxSize()
                         .padding(paddingValues)
                         .imePadding()
+                        .screenContentWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -124,7 +123,7 @@ fun EditPetScreen(
                                     readOnly = true,
                                     label = { Text("Tipo *") },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = speciesExpanded) },
-                                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = speciesExpanded,
@@ -156,7 +155,7 @@ fun EditPetScreen(
                                         placeholder = { Text("Selecciona una raza") },
                                         isError = breedError != null,
                                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = breedExpanded) },
-                                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                                     )
                                     ExposedDropdownMenu(
                                         expanded = breedExpanded,
@@ -202,7 +201,7 @@ fun EditPetScreen(
                                     readOnly = true,
                                     label = { Text("Sexo") },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sexExpanded) },
-                                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                                 )
                                 ExposedDropdownMenu(expanded = sexExpanded, onDismissRequest = { sexExpanded = false }) {
                                     listOf("male" to "Macho", "female" to "Hembra", "" to "Prefiero no decirlo").forEach { option ->
@@ -310,7 +309,6 @@ fun EditPetScreen(
                     PrimaryButton(
                         title = "Guardar cambios",
                         onClick = { viewModel.save(onNavigateBack) },
-                        isLoading = saveState == EditPetSaveState.SAVING,
                         enabled = canSave
                     )
 

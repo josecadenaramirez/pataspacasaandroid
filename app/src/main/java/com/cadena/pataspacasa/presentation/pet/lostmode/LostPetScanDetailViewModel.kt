@@ -26,9 +26,20 @@ class LostPetScanDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<LostPetScanDetailUiState>(LostPetScanDetailUiState.Loading)
     val uiState: StateFlow<LostPetScanDetailUiState> = _uiState.asStateFlow()
 
+    private var loadedRoute: Pair<String, String>? = null
+    private var loadJob: kotlinx.coroutines.Job? = null
+
+    fun setRoute(eventId: String, petId: String) {
+        val route = eventId to petId
+        if (loadedRoute == route) return
+        loadedRoute = route
+        load(eventId, petId)
+    }
+
     fun load(eventId: String, petId: String) {
+        if (loadJob?.isActive == true) return
         _uiState.value = LostPetScanDetailUiState.Loading
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
                 val scan = lostPetScanRepository.getScan(eventId, petId)
                 _uiState.value = LostPetScanDetailUiState.Success(scan)

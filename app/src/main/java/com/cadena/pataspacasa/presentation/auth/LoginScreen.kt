@@ -1,5 +1,9 @@
 package com.cadena.pataspacasa.presentation.auth
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.cadena.pataspacasa.presentation.common.screenContentWidth
+import com.cadena.pataspacasa.presentation.common.BlockingLoading
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,8 +32,9 @@ fun LoginScreen(
     onNavigateToRegister: () -> Unit,
     onNavigateToForgotPassword: (String) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    var showPassword by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    BlockingLoading(if (uiState.isLoading) "Iniciando sesión…" else null)
+    var showPassword by rememberSaveable { mutableStateOf(false) }
 
     // Show error dialog
     uiState.error?.let { error ->
@@ -49,11 +54,12 @@ fun LoginScreen(
             .background(AppColors.BackgroundPrimary)
             .safeDrawingPadding()
             .imePadding()
+            .screenContentWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(80.dp))
+        Spacer(Modifier.height(32.dp))
 
         // Header
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -122,7 +128,7 @@ fun LoginScreen(
             PrimaryButton(
                 title = "Iniciar sesión",
                 onClick = { viewModel.signIn(onLoginSuccess) },
-                isLoading = uiState.isLoading
+                enabled = !uiState.isLoading
             )
         }
 

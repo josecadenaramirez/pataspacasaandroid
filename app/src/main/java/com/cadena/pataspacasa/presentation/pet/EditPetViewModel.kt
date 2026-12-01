@@ -80,6 +80,7 @@ class EditPetViewModel @Inject constructor(
     private var loadedPet: Pet? = null
 
     fun setPetId(id: String) {
+        if (petId == id) return
         petId = id
         loadPet()
     }

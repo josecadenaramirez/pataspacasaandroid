@@ -1,12 +1,18 @@
 package com.cadena.pataspacasa.presentation.user
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.cadena.pataspacasa.presentation.common.AppBackBar
+import com.cadena.pataspacasa.presentation.common.screenContentWidth
+import com.cadena.pataspacasa.presentation.common.BlockingLoading
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
@@ -24,15 +30,16 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
     onNavigateToEmailVerification: () -> Unit,
-    onNavigateToChangePassword: () -> Unit,
-    onLogout: () -> Unit
+    onNavigateToChangePassword: () -> Unit
 ) {
-    val userName by viewModel.userName.collectAsState()
-    val email by viewModel.email.collectAsState()
-    val isProcessing by viewModel.isProcessing.collectAsState()
-    val isEmailVerified by viewModel.isEmailVerified.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    var showLogoutConfirm by remember { mutableStateOf(false) }
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
+    val email by viewModel.email.collectAsStateWithLifecycle()
+    val isProcessing by viewModel.isProcessing.collectAsStateWithLifecycle()
+    val isEmailVerified by viewModel.isEmailVerified.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    BlockingLoading(if (isProcessing) "Cerrando sesión…" else null)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshProfile() }
+    var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
 
     errorMessage?.let { msg ->
         AlertDialog(
@@ -49,7 +56,7 @@ fun ProfileScreen(
             title = { Text("¿Cerrar sesión?") },
             text = { Text("Podrás volver a entrar con tu cuenta cuando quieras.") },
             confirmButton = {
-                TextButton(onClick = { showLogoutConfirm = false; viewModel.signOut(onLogout) }) {
+                TextButton(onClick = { showLogoutConfirm = false; viewModel.signOut() }) {
                     Text("Cerrar sesión", color = AppColors.Error)
                 }
             },
@@ -59,15 +66,7 @@ fun ProfileScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Mi perfil") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.BackgroundPrimary)
-            )
+            AppBackBar("Mi perfil", onNavigateBack)
         },
         containerColor = AppColors.BackgroundPrimary
     ) { paddingValues ->
@@ -75,6 +74,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .screenContentWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally

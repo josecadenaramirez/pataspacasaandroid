@@ -7,6 +7,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,33 +33,35 @@ class RestClient @Inject constructor() {
     ): RestResponse = withContext(Dispatchers.IO) {
         if (body != null && bodyBytes != null) throw AppError.InvalidServerResponse
         val connection = try {
-            (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = method
-                connectTimeout = timeoutMillis
-                readTimeout = timeoutMillis
-                setRequestProperty("Accept", "application/json")
-                bearerToken?.let { setRequestProperty("Authorization", "Bearer $it") }
-                if (noCache) {
-                    useCaches = false
-                    setRequestProperty("Cache-Control", "no-store, no-cache")
-                    setRequestProperty("Pragma", "no-cache")
-                }
-                val requestBody = bodyBytes ?: body?.toByteArray(Charsets.UTF_8)
-                if (requestBody != null) {
-                    doOutput = true
-                    setRequestProperty("Content-Type", contentType)
-                    setFixedLengthStreamingMode(requestBody.size)
-                    outputStream.use { it.write(requestBody) }
-                }
-            }
+            URL(url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
             throw AppError.NetworkUnavailable
         }
 
         try {
+            connection.requestMethod = method
+            connection.connectTimeout = timeoutMillis
+            connection.readTimeout = timeoutMillis
+            connection.setRequestProperty("Accept", "application/json")
+            bearerToken?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            if (noCache) {
+                connection.useCaches = false
+                connection.setRequestProperty("Cache-Control", "no-store, no-cache")
+                connection.setRequestProperty("Pragma", "no-cache")
+            }
+            val requestBody = bodyBytes ?: body?.toByteArray(Charsets.UTF_8)
+            if (requestBody != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", contentType)
+                connection.setFixedLengthStreamingMode(requestBody.size)
+                connection.outputStream.use { it.write(requestBody) }
+            }
+
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             RestResponse(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        } catch (_: SocketTimeoutException) {
+            throw AppError.RequestTimeout
         } catch (_: IOException) {
             throw AppError.NetworkUnavailable
         } finally {

@@ -1,5 +1,6 @@
 package com.cadena.pataspacasa.presentation.pet
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +26,9 @@ fun LinkTagScreen(
     onNavigateBack: () -> Unit,
     onClaimSuccess: () -> Unit
 ) {
-    val step by viewModel.step.collectAsState()
-    val tagInput by viewModel.tagInput.collectAsState()
+    val step by viewModel.step.collectAsStateWithLifecycle()
+    BlockingLoading(if (step is LinkTagStep.Claiming) "Vinculando mascota…" else null)
+    val tagInput by viewModel.tagInput.collectAsStateWithLifecycle()
 
     LaunchedEffect(initialTagCode) {
         if (initialTagCode.isNotEmpty()) {
@@ -64,6 +66,7 @@ fun LinkTagScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .imePadding()
+                            .screenContentWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -107,11 +110,13 @@ fun LinkTagScreen(
                         Spacer(Modifier.height(32.dp))
                     }
                 }
-                is LinkTagStep.Claiming -> LoadingView("Vinculando mascota…")
+                is LinkTagStep.Claiming -> Unit
                 is LinkTagStep.Success -> {
+                    SuccessFeedback()
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .screenContentWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

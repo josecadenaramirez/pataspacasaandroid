@@ -1,11 +1,16 @@
 package com.cadena.pataspacasa.presentation.user
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.cadena.pataspacasa.presentation.common.SuccessFeedback
+import com.cadena.pataspacasa.presentation.common.AppBackBar
+import com.cadena.pataspacasa.presentation.common.screenContentWidth
+import com.cadena.pataspacasa.presentation.common.BlockingLoading
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -29,7 +34,8 @@ fun ChangePasswordScreen(
     viewModel: ChangePasswordViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    BlockingLoading(if (uiState.isLoading) if (uiState.showSuccessDialog) "Cerrando sesión…" else "Actualizando contraseña…" else null)
 
     // Error dialog
     uiState.errorMessage?.let { msg ->
@@ -44,7 +50,8 @@ fun ChangePasswordScreen(
     }
 
     // Success dialog – user must tap "Iniciar sesión" to close and sign out
-    if (uiState.showSuccessDialog) {
+    if (uiState.showSuccessDialog) SuccessFeedback()
+    if (uiState.showSuccessDialog && !uiState.isLoading) {
         AlertDialog(
             onDismissRequest = { /* force explicit confirmation */ },
             title = { Text("Contraseña actualizada") },
@@ -54,15 +61,7 @@ fun ChangePasswordScreen(
                     onClick = { viewModel.confirmSuccessAndSignOut() },
                     enabled = !uiState.isLoading
                 ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = AppColors.Primary,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text("Iniciar sesión", color = AppColors.Primary)
-                    }
+                    Text("Iniciar sesión", color = AppColors.Primary)
                 }
             }
         )
@@ -70,15 +69,7 @@ fun ChangePasswordScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Cambiar contraseña") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.BackgroundPrimary)
-            )
+            AppBackBar("Cambiar contraseña", onNavigateBack)
         },
         containerColor = AppColors.BackgroundPrimary
     ) { paddingValues ->
@@ -86,6 +77,8 @@ fun ChangePasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
+                .screenContentWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
@@ -179,7 +172,6 @@ fun ChangePasswordScreen(
             PrimaryButton(
                 title = "Cambiar contraseña",
                 onClick = { viewModel.changePassword() },
-                isLoading = uiState.isLoading,
                 enabled = uiState.isSubmitEnabled
             )
 
@@ -197,7 +189,7 @@ private fun PasswordField(
     errorMessage: String?,
     enabled: Boolean
 ) {
-    var showPassword by remember { mutableStateOf(false) }
+    var showPassword by rememberSaveable { mutableStateOf(false) }
 
     AppTextField(
         label = label,

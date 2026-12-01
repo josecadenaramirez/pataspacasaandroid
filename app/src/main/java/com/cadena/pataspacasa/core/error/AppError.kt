@@ -51,6 +51,7 @@ sealed class AppError : Exception() {
 
     // Network / System
     object NetworkUnavailable : AppError()
+    object RequestTimeout : AppError()
     data class ServerError(val code: Int) : AppError()
     object PermissionDenied : AppError()
     object NfcNotAvailable : AppError()
@@ -98,6 +99,7 @@ sealed class AppError : Exception() {
             is InvalidNewPassword -> "La nueva contraseña no cumple los requisitos de seguridad."
             is PasswordUnchanged -> "La nueva contraseña debe ser diferente de la actual."
             is InvalidRequest -> "Completa todos los campos correctamente."
+            is RequestTimeout -> "La solicitud tardó demasiado. Revisa si el cambio se aplicó antes de volver a intentarlo."
             is NetworkUnavailable -> "Sin conexión. Revisa tu internet e intenta de nuevo."
             is ServerError -> "Error del servidor ($code). Intenta de nuevo más tarde."
             is PermissionDenied -> "No tienes permiso para realizar esta acción."

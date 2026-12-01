@@ -10,6 +10,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -31,9 +33,20 @@ class ProfileViewModel @Inject constructor(
     private val _isEmailVerified = MutableStateFlow<Boolean?>(null)
     val isEmailVerified: StateFlow<Boolean?> = _isEmailVerified.asStateFlow()
 
-    init {
+    private var statusJob: Job? = null
+
+    fun refreshProfile() {
         loadUserData()
-        loadEmailVerificationStatus()
+        if (statusJob?.isActive == true) return
+        statusJob = viewModelScope.launch {
+            try {
+                _isEmailVerified.value = getEmailVerificationStatusUseCase.execute().verified
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Preserve the most recent status until the connection recovers.
+            }
+        }
     }
 
     private fun loadUserData() {
@@ -42,23 +55,12 @@ class ProfileViewModel @Inject constructor(
         _email.value = user?.email ?: ""
     }
 
-    private fun loadEmailVerificationStatus() {
-        viewModelScope.launch {
-            try {
-                val status = getEmailVerificationStatusUseCase.execute()
-                _isEmailVerified.value = status.verified
-            } catch (e: Exception) {
-                // Non-critical – silently ignore; the option stays hidden
-            }
-        }
-    }
-
-    fun signOut(onSuccess: () -> Unit) {
+    fun signOut() {
+        if (_isProcessing.value) return
         _isProcessing.value = true
         viewModelScope.launch {
             try {
                 signOutUseCase.execute()
-                onSuccess()
             } catch (e: Exception) {
                 _errorMessage.value = AppErrorMapper.from(e).userMessage
             } finally {

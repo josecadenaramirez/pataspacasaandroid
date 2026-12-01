@@ -38,10 +38,6 @@ class BackendDeviceRepository @Inject constructor(
                 bearerToken = token,
                 body = body
             )
-            android.util.Log.d("PushQA", "$method $path -> HTTP ${response.status}")
-            if (method == "POST" && path == "me/devices" && response.status == 400) {
-                android.util.Log.d("PushQA", "Respuesta del 400: ${response.body}")
-            }
             if (response.status == 401 && attempt == 0) token = auth.getAccessToken(true)
             else {
                 if (response.status !in 200..299) throw AppError.ServerError(response.status)

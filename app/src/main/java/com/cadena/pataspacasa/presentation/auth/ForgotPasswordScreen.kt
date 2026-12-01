@@ -1,12 +1,15 @@
 package com.cadena.pataspacasa.presentation.auth
 
+import com.cadena.pataspacasa.presentation.common.AppBackBar
+import com.cadena.pataspacasa.presentation.common.screenContentWidth
+import com.cadena.pataspacasa.presentation.common.BlockingLoading
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,7 +29,8 @@ fun ForgotPasswordScreen(
     initialEmail: String = "",
     onNavigateBack: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    BlockingLoading(if (uiState.isLoading) "Enviando correo…" else null)
 
     LaunchedEffect(initialEmail) {
         viewModel.setInitialEmail(initialEmail)
@@ -45,15 +49,7 @@ fun ForgotPasswordScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Recuperar contraseña") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.BackgroundPrimary)
-            )
+            AppBackBar("Recuperar contraseña", onNavigateBack)
         },
         containerColor = AppColors.BackgroundPrimary
     ) { paddingValues ->
@@ -62,6 +58,7 @@ fun ForgotPasswordScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .imePadding()
+                .screenContentWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -116,7 +113,7 @@ fun ForgotPasswordScreen(
                 PrimaryButton(
                     title = "Enviar correo",
                     onClick = { viewModel.sendReset() },
-                    isLoading = uiState.isLoading
+                    enabled = !uiState.isLoading
                 )
             }
         }

@@ -32,7 +32,11 @@ class LinkTagViewModel @Inject constructor(
     private val _tagInput = MutableStateFlow("")
     val tagInput: StateFlow<String> = _tagInput.asStateFlow()
 
+    private var initialTagCode: String? = null
+
     fun setInitialTagCode(code: String) {
+        if (initialTagCode == code) return
+        initialTagCode = code
         _tagInput.value = code
         _step.value = LinkTagStep.Entry(code)
     }
@@ -40,6 +44,7 @@ class LinkTagViewModel @Inject constructor(
     fun onTagInputChange(v: String) { _tagInput.value = v }
 
     fun claimPet() {
+        if (_step.value is LinkTagStep.Claiming) return
         val input = _tagInput.value.trim()
         if (input.isEmpty()) return
 

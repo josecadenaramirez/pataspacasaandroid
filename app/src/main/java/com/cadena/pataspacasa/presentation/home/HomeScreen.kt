@@ -1,10 +1,13 @@
 package com.cadena.pataspacasa.presentation.home
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,9 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import coil.compose.AsyncImage
 import com.cadena.pataspacasa.domain.entity.Pet
 import com.cadena.pataspacasa.domain.entity.PetSpecies
@@ -36,8 +39,8 @@ fun HomeScreen(
     onNavigateToAddPet: () -> Unit,
     onNavigateToProfile: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val userName by viewModel.userName.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -46,9 +49,18 @@ fun HomeScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val isRefreshing = uiState is HomeUiState.Loading
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val refreshError by viewModel.refreshError.collectAsStateWithLifecycle()
+    val snackbarHost = remember { SnackbarHostState() }
+    LaunchedEffect(refreshError) {
+        val message = refreshError ?: return@LaunchedEffect
+        val result = snackbarHost.showSnackbar(message, actionLabel = "Reintentar")
+        viewModel.dismissRefreshError()
+        if (result == SnackbarResult.ActionPerformed) viewModel.refresh()
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = {},
@@ -71,13 +83,15 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 280.dp),
+                modifier = Modifier.fillMaxSize().screenContentWidth(),
+                contentPadding = PaddingValues(horizontal = AppDimens.screenPadding, vertical = AppDimens.spacing),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.spacing),
+                verticalArrangement = Arrangement.spacedBy(AppDimens.spacing)
             ) {
                 // Header greeting
-                item {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val firstName = userName.split(" ").firstOrNull() ?: userName
                         Text(
@@ -93,7 +107,7 @@ fun HomeScreen(
                 }
 
                 // Pets section header
-                item {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "Mis mascotas",
@@ -105,7 +119,7 @@ fun HomeScreen(
 
                 when (val state = uiState) {
                     is HomeUiState.Loading -> {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(color = AppColors.Primary)
                             }
@@ -113,26 +127,27 @@ fun HomeScreen(
                     }
                     is HomeUiState.Success -> {
                         items(state.pets, key = { it.id }) { pet ->
-                            PetCard(pet = pet, onClick = { onNavigateToPetDetail(pet.id) })
+                            PetCard(pet = pet, onClick = { onNavigateToPetDetail(pet.id) }, modifier = Modifier.animateItem())
                         }
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Spacer(Modifier.height(8.dp))
                             PrimaryButton(title = "Agregar mascota", onClick = onNavigateToAddPet)
                         }
                     }
                     is HomeUiState.Empty -> {
-                        item {
-                            EmptyStateView(
-                                icon = "🐾",
-                                title = "Aún no tienes mascotas",
-                                description = "Registra a tu primer compañero y empieza a protegerlo con una placa NFC.",
-                                actionTitle = "Registrar mi primera mascota",
-                                onAction = onNavigateToAddPet
-                            )
+                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.animateItem()) {
+                                EmptyStateView(
+                                    title = "Aún no tienes mascotas",
+                                    description = "Registra a tu primer compañero y empieza a protegerlo con una placa NFC.",
+                                    actionTitle = "Registrar mi primera mascota",
+                                    onAction = onNavigateToAddPet
+                                )
+                            }
                         }
                     }
                     is HomeUiState.Error -> {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             ErrorView(
                                 message = state.message,
                                 onRetry = { viewModel.retry() }
@@ -140,7 +155,7 @@ fun HomeScreen(
                         }
                     }
                     is HomeUiState.Offline -> {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -158,7 +173,7 @@ fun HomeScreen(
                         }
                     }
                     is HomeUiState.Unauthorized -> {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -211,6 +226,8 @@ fun PetCard(
                     AsyncImage(
                         model = pet.photoUrl,
                         contentDescription = pet.name,
+                        placeholder = rememberVectorPainter(Icons.Default.Pets),
+                        error = rememberVectorPainter(Icons.Default.Pets),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -227,26 +244,18 @@ fun PetCard(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = pet.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (pet.isLost) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = AppColors.BadgeLost
-                        ) {
-                            Text(
-                                text = "Perdido",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AppColors.TextOnDark,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+                Text(pet.name, style = MaterialTheme.typography.titleLarge)
+                if (pet.isLost) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = AppColors.BadgeLost
+                    ) {
+                        Text(
+                            text = "Perdido",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppColors.TextOnDark,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
                 Text(
@@ -256,9 +265,7 @@ fun PetCard(
                         if (pet.species != PetSpecies.OTHER) append(pet.species.displayName)
                     }.ifEmpty { pet.species.displayName },
                     style = MaterialTheme.typography.bodySmall,
-                    color = AppColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = AppColors.TextSecondary
                 )
                 if (!pet.hasNFCTag) {
                     Text(

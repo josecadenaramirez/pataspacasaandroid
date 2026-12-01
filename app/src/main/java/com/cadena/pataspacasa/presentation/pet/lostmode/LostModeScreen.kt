@@ -1,10 +1,14 @@
 package com.cadena.pataspacasa.presentation.pet.lostmode
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,10 +26,11 @@ fun LostModeScreen(
     viewModel: LostModeViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit
 ) {
-    val step by viewModel.step.collectAsState()
-    val showConfirmActivation by viewModel.showConfirmActivation.collectAsState()
-    val showConfirmDeactivation by viewModel.showConfirmDeactivation.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
+    val step by viewModel.step.collectAsStateWithLifecycle()
+    BlockingLoading(if (step is LostModeStep.Processing) "Aplicando cambios…" else null)
+    val showConfirmActivation by viewModel.showConfirmActivation.collectAsStateWithLifecycle()
+    val showConfirmDeactivation by viewModel.showConfirmDeactivation.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     LaunchedEffect(petId) { viewModel.setPetId(petId) }
 
@@ -70,28 +75,28 @@ fun LostModeScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Modo Perdido") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.BackgroundPrimary)
-            )
+            AppBackBar("Modo Perdido", onNavigateBack)
         },
         containerColor = AppColors.BackgroundPrimary
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            when (val s = step) {
+        val content = (step as? LostModeStep.Processing)?.previous ?: step
+        AnimatedContent(
+            targetState = content,
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentKey = { it::class },
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "Modo Perdido"
+        ) { s ->
+            when (s) {
                 is LostModeStep.Loading -> LoadingView("Cargando…")
-                is LostModeStep.Processing -> LoadingView("Aplicando cambios…")
+                is LostModeStep.Processing -> Unit
                 is LostModeStep.Error -> ErrorView(s.message, onRetry = { viewModel.retryAfterError() })
 
                 is LostModeStep.Inactive -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .screenContentWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,6 +137,7 @@ fun LostModeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .screenContentWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -211,8 +217,9 @@ private fun FeatureRow(emoji: String, color: androidx.compose.ui.graphics.Color,
 
 @Composable
 private fun SuccessContent(title: String, description: String, onDone: () -> Unit) {
+    SuccessFeedback()
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.fillMaxSize().screenContentWidth().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

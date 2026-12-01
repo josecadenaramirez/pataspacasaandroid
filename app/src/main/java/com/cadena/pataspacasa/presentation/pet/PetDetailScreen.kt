@@ -1,5 +1,7 @@
 package com.cadena.pataspacasa.presentation.pet
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -26,10 +28,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.cadena.pataspacasa.domain.entity.PetSpecies
-import com.cadena.pataspacasa.core.error.AppErrorMapper
 import com.cadena.pataspacasa.presentation.common.*
 import com.cadena.pataspacasa.presentation.theme.AppColors
 import kotlinx.coroutines.launch
@@ -45,10 +48,16 @@ fun PetDetailScreen(
     onNavigateToLinkTag: (String) -> Unit,
     onNavigateToScanHistory: (String, String) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val isChangingLostMode by viewModel.isChangingLostMode.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    var showDisableLostModeConfirm by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isChangingLostMode by viewModel.isChangingLostMode.collectAsStateWithLifecycle()
+    val isUpdatingPhoto by viewModel.isUpdatingPhoto.collectAsStateWithLifecycle()
+    BlockingLoading(when {
+        isChangingLostMode -> "Actualizando Modo Perdido…"
+        isUpdatingPhoto -> "Actualizando foto…"
+        else -> null
+    })
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    var showDisableLostModeConfirm by rememberSaveable { mutableStateOf(false) }
     var showImageGallery by remember { mutableStateOf(false) }
     var imageGalleryLoading by remember { mutableStateOf(false) }
     var imageGalleryAccess by remember { mutableStateOf(ImageMediaAccess.NONE) }
@@ -59,6 +68,7 @@ fun PetDetailScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val loadLocalGallery: () -> Unit = {
+        localGalleryMessage = null
         imageGalleryAccess = currentImageMediaAccess(context)
         showImageGallery = true
         imageGalleryLoading = true
@@ -83,8 +93,8 @@ fun PetDetailScreen(
         }
     }
 
-    LaunchedEffect(petId) { viewModel.setPetId(petId) }
     DisposableEffect(lifecycleOwner, petId) {
+        viewModel.setPetId(petId)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) viewModel.loadPet()
         }
@@ -92,7 +102,7 @@ fun PetDetailScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    errorMessage?.let { msg ->
+    errorMessage?.takeUnless { showImageGallery || isUpdatingPhoto || isChangingLostMode }?.let { msg ->
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = { Text("Error") },
@@ -101,7 +111,7 @@ fun PetDetailScreen(
         )
     }
 
-    localGalleryMessage?.let { message ->
+    localGalleryMessage?.takeUnless { showImageGallery || errorMessage != null }?.let { message ->
         AlertDialog(
             onDismissRequest = { localGalleryMessage = null },
             title = { Text("No se pudo abrir la galería") },
@@ -120,13 +130,9 @@ fun PetDetailScreen(
             onDismiss = { showImageGallery = false },
             onImageSelected = { image ->
                 showImageGallery = false
-                coroutineScope.launch {
-                    runCatching { preparePetPhoto(context, image.uri) }
-                        .onSuccess { photo -> viewModel.updatePhoto(photo.bytes) }
-                        .onFailure { error ->
-                            localGalleryMessage = AppErrorMapper.from(error).userMessage
-                        }
-                }
+                localGalleryMessage = null
+                val applicationContext = context.applicationContext
+                viewModel.updatePhoto { preparePetPhoto(applicationContext, image.uri).bytes }
             }
         )
     }
@@ -181,12 +187,13 @@ fun PetDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .screenContentWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         // Lost banner
-                        if (p.isLost) {
+                        AnimatedVisibility(visible = p.isLost) {
                             Card(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = AppColors.Coral.copy(alpha = 0.12f))
@@ -238,6 +245,8 @@ fun PetDetailScreen(
                                                 .crossfade(true)
                                                 .build(),
                                             contentDescription = p.name,
+                                            placeholder = rememberVectorPainter(Icons.Default.Pets),
+                                            error = rememberVectorPainter(Icons.Default.Pets),
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop
                                         )
@@ -360,7 +369,7 @@ fun PetDetailScreen(
                                 DestructiveButton(
                                     title = "Desactivar Modo Perdido",
                                     onClick = { showDisableLostModeConfirm = true },
-                                    isLoading = isChangingLostMode
+                                    enabled = !isChangingLostMode
                                 )
                             } else {
                                 Text(
@@ -384,9 +393,6 @@ fun PetDetailScreen(
                 }
             }
 
-            if (isChangingLostMode) {
-                LoadingOverlay("Actualizando…")
-            }
         }
     }
 }

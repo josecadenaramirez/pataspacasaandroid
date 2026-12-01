@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable object LoginRoute
 @Serializable object RegisterRoute
 @Serializable data class ForgotPasswordRoute(val email: String? = null)
-@Serializable data class EmailVerificationRoute(val canSkip: Boolean = false)
+@Serializable data class EmailVerificationRoute(val canSkip: Boolean = false, val returnToPrevious: Boolean = false)
 @Serializable object ChangePasswordRoute
 
 // Authenticated routes

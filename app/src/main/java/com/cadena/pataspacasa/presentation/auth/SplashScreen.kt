@@ -9,27 +9,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import com.cadena.pataspacasa.presentation.common.BrandLoadingIndicator
 import com.cadena.pataspacasa.presentation.theme.AppColors
 
 @Composable
-fun SplashScreen(
-    viewModel: SplashViewModel = hiltViewModel(),
-    onAuthResolved: (isAuthenticated: Boolean) -> Unit
-) {
-    val isAuthenticated by viewModel.isAuthenticated.collectAsState()
-
-    LaunchedEffect(isAuthenticated) {
-        val auth = isAuthenticated
-        if (auth != null) {
-            onAuthResolved(auth)
-        }
-    }
-
+fun SplashScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Primary),
+            .background(AppColors.Primary)
+            .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -48,9 +37,7 @@ fun SplashScreen(
                 color = AppColors.BackgroundSurface
             )
             Spacer(Modifier.height(32.dp))
-            CircularProgressIndicator(
-                color = AppColors.BackgroundSurface.copy(alpha = 0.7f)
-            )
+            BrandLoadingIndicator(color = AppColors.BackgroundSurface)
         }
     }
 }

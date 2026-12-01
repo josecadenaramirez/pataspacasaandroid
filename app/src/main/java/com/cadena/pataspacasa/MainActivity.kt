@@ -21,12 +21,6 @@ import com.cadena.pataspacasa.presentation.navigation.parseLaunchIntent
 import com.cadena.pataspacasa.presentation.theme.AppColors
 import com.cadena.pataspacasa.presentation.theme.PatasPaCasaTheme
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import androidx.lifecycle.lifecycleScope
-import com.cadena.pataspacasa.domain.repository.AuthRepository
-import com.cadena.pataspacasa.domain.repository.SessionState
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -34,13 +28,12 @@ import androidx.core.content.ContextCompat
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject lateinit var authRepository: AuthRepository
-
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
 
     private val launchIntentState = mutableStateOf<com.cadena.pataspacasa.presentation.navigation.LaunchIntent?>(null)
+    private var launchIntentConsumed = false
     private var nfcResult: ((Result<String>) -> Unit)? = null
 
     fun scanNfc(onResult: (Result<String>) -> Unit) {
@@ -52,7 +45,7 @@ class MainActivity : ComponentActivity() {
         nfcResult = onResult
         adapter.enableReaderMode(
             this,
-            { tag -> handleNfcTag(tag) },
+            { tag -> handleNfcTag(tag, onResult) },
             NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
                 NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V,
             null
@@ -64,7 +57,7 @@ class MainActivity : ComponentActivity() {
         nfcResult = null
     }
 
-    private fun handleNfcTag(tag: Tag) {
+    private fun handleNfcTag(tag: Tag, callback: (Result<String>) -> Unit) {
         val result = runCatching {
             val ndef = Ndef.get(tag) ?: error("La placa no contiene un enlace NDEF")
             ndef.connect()
@@ -74,9 +67,9 @@ class MainActivity : ComponentActivity() {
                 ?: decodeTextRecord(record.payload)
         }
         runOnUiThread {
-            NfcAdapter.getDefaultAdapter(this)?.disableReaderMode(this)
-            nfcResult?.invoke(result)
-            nfcResult = null
+            if (nfcResult !== callback) return@runOnUiThread
+            cancelNfcScan()
+            callback(result)
         }
     }
 
@@ -101,8 +94,8 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
-        launchIntentState.value = parseLaunchIntent(intent)
-        observeNotificationPermission()
+        launchIntentConsumed = savedInstanceState?.getBoolean("launch_intent_consumed") == true
+        if (!launchIntentConsumed) launchIntentState.value = parseLaunchIntent(intent)
 
         setContent {
             PatasPaCasaTheme {
@@ -114,40 +107,48 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(
                         navController = navController,
                         pendingLaunchIntent = launchIntentState.value,
-                        onLaunchIntentConsumed = { launchIntentState.value = null }
+                        onHomeReady = ::requestNotificationPermission,
+                        onLaunchIntentConsumed = {
+                            launchIntentConsumed = true
+                            launchIntentState.value = null
+                        }
                     )
                 }
             }
         }
     }
 
-    private fun observeNotificationPermission() {
+    private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        lifecycleScope.launch {
-            authRepository.observeAuthState().collectLatest { state ->
-                if (state !is SessionState.Authenticated) return@collectLatest
-                val prefs = getSharedPreferences("pataspa_permissions", MODE_PRIVATE)
-                val alreadyRequested = prefs.getBoolean("notifications_requested", false)
-                if (!alreadyRequested && ContextCompat.checkSelfPermission(
-                        this@MainActivity,
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    prefs.edit().putBoolean("notifications_requested", true).apply()
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }
+        val prefs = getSharedPreferences("pataspa_permissions", MODE_PRIVATE)
+        val alreadyRequested = prefs.getBoolean("notifications_requested", false)
+        if (!alreadyRequested && ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            prefs.edit().putBoolean("notifications_requested", true).apply()
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        val pending = parseLaunchIntent(intent) ?: return
         setIntent(intent)
-        launchIntentState.value = parseLaunchIntent(intent)
+        launchIntentConsumed = false
+        launchIntentState.value = pending
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("launch_intent_consumed", launchIntentConsumed)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onPause() {
+        val callback = nfcResult
         cancelNfcScan()
+        callback?.invoke(Result.failure(java.util.concurrent.CancellationException("Lectura NFC interrumpida")))
         super.onPause()
     }
 }

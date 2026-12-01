@@ -1,5 +1,6 @@
 package com.cadena.pataspacasa.presentation.pet.lostmode
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +28,7 @@ fun LostPetScanHistoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateToScanDetail: (String) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(petId) { viewModel.setPetId(petId) }
 
@@ -55,8 +56,8 @@ fun LostPetScanHistoryScreen(
                 )
                 is LostPetScanHistoryUiState.Success -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                        modifier = Modifier.fillMaxSize().screenContentWidth(),
+                        contentPadding = PaddingValues(horizontal = AppDimens.screenPadding, vertical = AppDimens.spacing),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(state.scans, key = { it.id }) { scan ->
@@ -71,7 +72,7 @@ fun LostPetScanHistoryScreen(
 
 @Composable
 private fun ScanCard(scan: LostPetScanEvent, onClick: () -> Unit) {
-    val dateFormat = remember { SimpleDateFormat("d MMM yyyy, HH:mm", Locale("es", "MX")) }
+    val dateFormat = remember { SimpleDateFormat("d MMM yyyy, HH:mm", Locale.forLanguageTag("es-MX")) }
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),

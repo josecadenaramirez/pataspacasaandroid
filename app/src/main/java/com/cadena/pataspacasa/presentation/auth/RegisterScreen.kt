@@ -1,5 +1,9 @@
 package com.cadena.pataspacasa.presentation.auth
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.cadena.pataspacasa.presentation.common.screenContentWidth
+import com.cadena.pataspacasa.presentation.common.BlockingLoading
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,9 +32,10 @@ fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    var showPassword by remember { mutableStateOf(false) }
-    var showConfirmPassword by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    BlockingLoading(if (uiState.isLoading) "Creando tu cuenta…" else null)
+    var showPassword by rememberSaveable { mutableStateOf(false) }
+    var showConfirmPassword by rememberSaveable { mutableStateOf(false) }
 
     uiState.error?.let { error ->
         AlertDialog(
@@ -64,6 +69,7 @@ fun RegisterScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .imePadding()
+                .screenContentWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -145,7 +151,7 @@ fun RegisterScreen(
             PrimaryButton(
                 title = "Crear cuenta",
                 onClick = { viewModel.register(onRegisterSuccess) },
-                isLoading = uiState.isLoading
+                enabled = !uiState.isLoading
             )
 
             Spacer(Modifier.height(32.dp))

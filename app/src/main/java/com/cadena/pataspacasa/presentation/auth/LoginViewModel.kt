@@ -33,7 +33,7 @@ class LoginViewModel @Inject constructor(
 
     fun signIn(onSuccess: () -> Unit) {
         val state = _uiState.value
-        if (!validateInputs(state)) return
+        if (state.isLoading || !validateInputs(state)) return
 
         _uiState.value = state.copy(isLoading = true, error = null)
         viewModelScope.launch {
